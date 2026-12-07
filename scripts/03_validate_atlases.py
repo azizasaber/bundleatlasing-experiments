@@ -8,6 +8,8 @@
 Atlases compared (columns of the result tables):
     HCP-842        DIPY's 30-bundle HCP-842 atlas (downloaded if needed)
     --atlas L=DIR  any other atlas, one <TRACT>.trk per tract (e.g. HCP-1065)
+    --ba-atlases DIR  the published atlases (figshare): BA-PPMI-HC,
+                   BA-PPMI-PD and BA-HCP
     --built DIR    every atlas folder written by 02_build_atlases.py;
                    control/hslr is labelled BA-PPMI-HC, patient/hslr BA-PPMI-PD
     best_pop       the most representative single subject: the subject whose
@@ -57,6 +59,17 @@ def built_atlases(root):
     return found
 
 
+def published_atlases(root):
+    """{label: folder} for the published atlases: PPMI/mni_space holds one
+    folder per group (as written by 02_build_atlases.py), HCP/mni_space/hcp_hslr
+    the HCP atlas."""
+    found = built_atlases(os.path.join(root, "PPMI", "mni_space"))
+    hcp = os.path.join(root, "HCP", "mni_space", "hcp_hslr")
+    if os.path.isdir(hcp):
+        found["BA-HCP"] = hcp
+    return found
+
+
 def fmt(values, decimals):
     values = np.asarray(values, float)
     values = values[~np.isnan(values)]
@@ -89,6 +102,10 @@ def main():
     p.add_argument("--cohort", default="control",
                    help="Group whose subjects are scored.")
     p.add_argument("--built", help="Output folder of 02_build_atlases.py.")
+    p.add_argument("--ba-atlases", metavar="DIR",
+                   help="The published BundleAtlasing atlases (unpacked "
+                        "figshare folder): adds BA-PPMI-HC, BA-PPMI-PD and "
+                        "BA-HCP.")
     p.add_argument("--atlas", action="append", default=[],
                    metavar="LABEL=DIR", help="Extra reference atlas.")
     p.add_argument("--no-hcp842", action="store_true")
@@ -107,6 +124,12 @@ def main():
     for spec in a.atlas:
         label, _, folder = spec.partition("=")
         atlases[label] = folder
+    if a.ba_atlases:
+        published = published_atlases(a.ba_atlases)
+        if not published:
+            raise SystemExit(f"No BundleAtlasing atlases found in "
+                             f"{a.ba_atlases}")
+        atlases.update(published)
     atlases.update(built_atlases(a.built))
     print(f"cohort {a.cohort}; atlases: {', '.join(atlases)}", flush=True)
 

@@ -112,9 +112,18 @@ the most representative subject (all subject pairs); `--no-best-subject`
 skips that column. Every script takes `--quick`, which runs two tracts
 on a few subjects or pairs, to check a setup before the full run.
 
-**Pre-built atlases.** The BA-PPMI-HC and BA-PPMI-PD atlases used in the paper
-are available at *[DOI to be added]*. Unpack them into `results/atlases` to
-run steps 3 and 4 without building.
+**Pre-built atlases.** The atlases from the paper (BA-PPMI-HC, BA-PPMI-PD and
+the HCP atlas BA-HCP; 29 tracts each, no vermis) are available at
+*[DOI to be added]*. To score them without building, unpack the archive and
+pass its folder to step 3:
+
+```bash
+python scripts/03_validate_atlases.py --data-root data/ppmi \
+    --ba-atlases BundleAtlasing_atlases --out results/validation --cohort control
+```
+
+Step 4 then writes the tables with BA-HCP as an extra column. The archive also
+holds native-space PPMI atlases, which the scripts do not use.
 
 ## Measures
 

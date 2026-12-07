@@ -28,7 +28,8 @@ from ba_experiments.paper import DISPLAY_NAME, METHOD_LABEL  # noqa: E402
 METHOD_COLOR = {"slr": "#d1495b", "hslr": "#2a7de1", "bundlewarp": "#3a9e5f"}
 ATLAS_MEASURES = [("ba", "Bundle adjacency"), ("bmd", "BMD (mm$^2$)"),
                   ("jaccard", "Jaccard"), ("overreach", "Overreach")]
-ATLAS_ORDER = ["best_pop", "HCP-842", "HCP-1065", "BA-PPMI-HC", "BA-PPMI-PD"]
+ATLAS_ORDER = ["best_pop", "HCP-842", "HCP-1065", "BA-HCP", "BA-PPMI-HC",
+               "BA-PPMI-PD"]
 ATLAS_HEADER = {"best_pop": "Most repr."}
 
 
