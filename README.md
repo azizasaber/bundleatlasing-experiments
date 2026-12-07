@@ -2,8 +2,8 @@
 
 Code to reproduce the experiments of
 
-> A. Saber Jabdaragh, D. Romero-Bascones, B. Q. Chandio, J. S. Park,
-> S. Chigurupati, S. Koudoro, E. Garyfallidis.
+> A. Saber Jabdaragh, D. Romero-Bascones, J. S. Park, S. Chigurupati,
+> S. Koudoro, B. Q. Chandio, E. Garyfallidis.
 > *BundleAtlasing: an automatic tool for white matter bundle atlas creation.*
 > (submitted to Medical Image Analysis)
 
