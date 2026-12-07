@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ba-experiments"
+version = "1.0.0"
+description = "Experiments of the BundleAtlasing paper: registration, atlas construction and atlas validation"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    # dipy.atlasing and halfway SLR are not in a DIPY release yet: this is the
+    # pull request that adds them (dipy/dipy#4307), pinned to one commit.
+    # Replace with "dipy>=<first release with dipy.atlasing>" once released.
+    "dipy @ git+https://github.com/azizasaber/dipy.git@023a77f534bad9603bf12236777c125d4ca36b1d",
+    "numpy",
+    "scipy",
+    "pandas",      # also required by DIPY's BundleWarp
+    "joblib",
+    "matplotlib",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
