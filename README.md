@@ -2,7 +2,8 @@
 
 Code to reproduce the experiments of
 
-> A. Saber Jabdaragh, D. Romero-Bascones, B. Q. Chandio, E. Garyfallidis.
+> A. Saber Jabdaragh, D. Romero-Bascones, B. Q. Chandio, J. S. Park,
+> S. Chigurupati, S. Koudoro, E. Garyfallidis.
 > *BundleAtlasing: an automatic tool for white matter bundle atlas creation.*
 > (submitted to Medical Image Analysis)
 
@@ -139,13 +140,6 @@ run steps 3 and 4 without building.
   different random seeds changed atlas volume by at most 3%.
 - Numbers can differ slightly from the paper because the paper's random pairs
   were drawn from a different subject ordering.
-
-## Credits
-
-The original `bundle_atlasing` code was written by **David Romero-Bascones**
-(Mondragon Unibertsitatea). **Aziza Saber Jabdaragh** (Indiana University)
-extended it with the comparison measures, BundleWarp support, cohort handling
-and these experiment scripts. The atlas construction lives in DIPY.
 
 ## Licence
 
