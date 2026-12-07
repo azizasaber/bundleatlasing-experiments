@@ -4,7 +4,7 @@ Code to reproduce the experiments of
 
 > A. Saber Jabdaragh, D. Romero-Bascones, J. S. Park, S. Chigurupati,
 > S. Koudoro, B. Q. Chandio, E. Garyfallidis.
-> *BundleAtlasing: an automatic tool for white matter bundle atlas creation.*
+> *BundleAtlasing: an automatic tool for creating atlases of bundles.*
 > (submitted to Medical Image Analysis)
 
 BundleAtlasing builds a white matter atlas directly in streamline space:
