@@ -114,7 +114,7 @@ on a few subjects or pairs, to check a setup before the full run.
 
 **Pre-built atlases.** The atlases from the paper (BA-PPMI-HC, BA-PPMI-PD and
 the HCP atlas BA-HCP; 29 tracts each, no vermis) are available at
-*[DOI to be added]*. To score them without building, unpack the archive and
+[doi:10.6084/m9.figshare.35243938](https://doi.org/10.6084/m9.figshare.35243938). To score them without building, unpack the archive and
 pass its folder to step 3:
 
 ```bash
