@@ -6,14 +6,18 @@ on how much registration changed their geometry.
 
     python 01_registration.py --data-root data/ppmi --out results/registration
     python 01_registration.py --data-root data/ppmi --out results/quick --quick
-    python 01_registration.py ... --methods slr hslr bundlewarp
+    python 01_registration.py ... --n-pairs 400        # the paper's full run
 
 Defaults are the paper's PPMI settings: the 32 healthy controls in native space
-(``org_bundles``), 400 random pairs per tract, at most 400 streamlines per
-bundle, 20 points per streamline, affine transformation.
+(``org_bundles``), SLR and HSLR (``--methods slr hslr bundlewarp``
+adds BundleWarp), at most 400 streamlines per
+bundle, 20 points per streamline, affine transformation. The paper used 400
+random pairs per tract; the default is the first 50 of those pairs, which
+takes hours instead of days (``--n-pairs 400`` for the paper's full run).
 
 Writes ``pair_reg_<TRACT>.csv`` with one row per (pair, method):
-    time                   registration time (s)
+    time                   registration time (s), wall clock in one worker
+                           process; pairs run in parallel processes
     vol1 vol2 vol1r vol2r  voxel volume (mm^3) before and after registration
     len*, span*, surf*     mean length, endpoint span, surface area, likewise
     bmd ... overreach      alignment of the two registered bundles; overlap
@@ -39,9 +43,9 @@ GEOMETRY = {"vol": measures.volume_vox, "len": measures.mean_length,
             "span": measures.span, "surf": measures.surface_area_vox}
 
 
-def score_pair(sub1, sub2, b1, b2, method, x0):
+def score_pair(sub1, sub2, b1, b2, method, x0, seed):
     start = time.perf_counter()
-    r1, r2 = register_pair(b1, b2, method, x0=x0)
+    r1, r2 = register_pair(b1, b2, method, x0=x0, seed=seed)
     row = {"sub1": sub1, "sub2": sub2, "method": method,
            "time": time.perf_counter() - start}
     for name, func in GEOMETRY.items():
@@ -102,10 +106,12 @@ def main():
         rows = []
         for method in a.methods:
             start = time.perf_counter()
-            rows += Parallel(n_jobs=a.n_jobs, prefer="threads")(
+            # separate processes, not threads: HSLR holds the GIL for much of
+            # its run, so threads would serialise it and inflate its "time"
+            rows += Parallel(n_jobs=a.n_jobs)(
                 delayed(score_pair)(subjects[i], subjects[j], bundles[i],
-                                    bundles[j], method, a.x0)
-                for i, j in pairs)
+                                    bundles[j], method, a.x0, k)
+                for k, (i, j) in enumerate(pairs))
             print(f"  {method}: {time.perf_counter() - start:.0f} s", flush=True)
 
         out = os.path.join(a.out, f"pair_reg_{tract}.csv")

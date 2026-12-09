@@ -23,6 +23,9 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest"]
+# 3D rendering of Figure 4 (05_figure4_hslr_convergence.py); FURY 1.0 and
+# later no longer use VTK and have a different interface
+figures = ["fury<1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

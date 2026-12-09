@@ -71,7 +71,7 @@ def test_hslr_moves_both_and_slr_one(data_root):
 def test_end_to_end(data_root, tmp_path):
     res = tmp_path / "results"
     run("01_registration.py", "--data-root", data_root, "--out",
-        res / "registration", "--tracts", "AF_L", "--n-pairs", 4,
+        res / "registration", "--tracts", "AF_L", "--n-pairs", 3,
         "--n-stream", 100, "--n-jobs", 1)
     run("02_build_atlases.py", "--data-root", data_root, "--out",
         res / "atlases", "--tracts", "AF_L", "--n-stream-max", 300)
@@ -81,6 +81,15 @@ def test_end_to_end(data_root, tmp_path):
         "--no-hcp842", "--n-jobs", 1)
     run("04_tables_figures.py", "--registration", res / "registration",
         "--validation", res / "validation", "--out", res / "paper")
-    for name in ("tab_reg_ppmi.tex", "tab_reg_vol_ppmi.tex",
-                 "vol_change_ppmi.pdf", "tab_ppmi_atlas_control.tex"):
-        assert (res / "paper" / name).exists(), name
+    subjects = sorted(os.listdir(data_root / "control"))[:2]
+    run("06_figure9_repeated_registration.py", "--data-root", data_root,
+        "--out", res / "paper", "--subjects", *subjects, "--tracts", "AF_L",
+        "--n-iter", 2, "--n-stream", 50)
+    made = sorted(os.listdir(res / "paper"))
+    assert made == sorted([
+        "Figure_9_repeated_registration.pdf", "Figure_10_volume_change.pdf",
+        "Table_A4_registration_volume_time.tex",
+        "Table_A5_registration_accuracy.tex",
+        "Table_A22_registration_time.tex",
+        "Table_1_atlas_closeness_control.tex",
+        "Table_A2_atlas_closeness_control_full.tex"]), made

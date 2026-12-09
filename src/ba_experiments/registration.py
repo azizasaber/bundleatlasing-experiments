@@ -10,6 +10,10 @@ All of them are DIPY's own implementations, the same ones the atlas builder
 ``dipy.atlasing.bundles.compute_atlas_bundle`` uses.
 """
 
+import numpy as np
+# imported here rather than on first use, so that a timed registration never
+# includes the import (BundleWarp's module also loads pandas)
+from dipy.align import streamwarp
 from dipy.align.streamlinear import StreamlineLinearRegistration
 from dipy.tracking.streamline import Streamlines
 
@@ -19,7 +23,30 @@ METHODS = ("slr", "hslr", "bundlewarp")
 BUNDLEWARP_KWARGS = {"alpha": 0.5, "beta": 20, "max_iter": 15}
 
 
-def register_pair(bundle1, bundle2, method, *, x0="affine"):
+def _bundlewarp(static, moving, rng):
+    """DIPY's BundleWarp with a seeded QuickBundles step.
+
+    BundleWarp starts with ``slr_with_qbx``, whose QuickBundles clustering is
+    random and is not seeded by ``bundlewarp`` itself, so repeated runs on the
+    same input differ slightly. Passing ``rng`` to that step makes the result
+    repeatable; the method is otherwise unchanged.
+    """
+    original = streamwarp.slr_with_qbx
+
+    def seeded(*args, **kwargs):
+        kwargs.setdefault("rng", rng)
+        return original(*args, **kwargs)
+
+    streamwarp.slr_with_qbx = seeded
+    try:
+        deformed, *_ = streamwarp.bundlewarp(static, moving,
+                                             **BUNDLEWARP_KWARGS)
+    finally:
+        streamwarp.slr_with_qbx = original
+    return deformed
+
+
+def register_pair(bundle1, bundle2, method, *, x0="affine", seed=0):
     """Register two bundles.
 
     Parameters
@@ -30,6 +57,9 @@ def register_pair(bundle1, bundle2, method, *, x0="affine"):
     x0 : str
         Transformation of the linear methods ('rigid', 'similarity',
         'affine', ...). Not used by BundleWarp.
+    seed : int
+        Seed of BundleWarp's clustering step (the linear methods are
+        deterministic).
 
     Returns
     -------
@@ -43,16 +73,17 @@ def register_pair(bundle1, bundle2, method, *, x0="affine"):
         return Streamlines(srm.transform(bundle1)), Streamlines(bundle2)
 
     if method == "hslr":
+        # bundle1 in the "static" slot, as in the paper's experiments: the
+        # halfway parametrisation is not symmetric in the two slots, so the
+        # order changes the optimiser's path slightly
         srm = StreamlineLinearRegistration(x0=x0, halfway=True).optimize(
-            static=bundle2, moving=bundle1)
-        moved2, moved1 = srm.transform(bundle2, bundle1)
+            static=bundle1, moving=bundle2)
+        moved1, moved2 = srm.transform(bundle1, bundle2)
         return Streamlines(moved1), Streamlines(moved2)
 
     if method == "bundlewarp":
-        from dipy.align.streamwarp import bundlewarp
-
-        deformed, *_ = bundlewarp(Streamlines(bundle2), Streamlines(bundle1),
-                                  **BUNDLEWARP_KWARGS)
+        deformed = _bundlewarp(Streamlines(bundle2), Streamlines(bundle1),
+                               np.random.default_rng(seed))
         return Streamlines(deformed), Streamlines(bundle2)
 
     raise ValueError(f"Unknown method {method!r}; choose from {METHODS}.")

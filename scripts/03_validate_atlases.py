@@ -7,9 +7,10 @@
 
 Atlases compared (columns of the result tables):
     HCP-842        DIPY's 30-bundle HCP-842 atlas (downloaded if needed)
-    --atlas L=DIR  any other atlas, one <TRACT>.trk per tract (e.g. HCP-1065)
-    --ba-atlases DIR  the published atlases (figshare): BA-PPMI-HC,
-                   BA-PPMI-PD and BA-HCP
+    --atlas L=DIR  any other atlas, one <TRACT>.trk per tract; the paper's
+                   tables have a column for --atlas HCP-1065=DIR, left
+                   empty ('--') when it is not given
+    --ba-atlases DIR  the published BA-PPMI-HC atlas (figshare folder)
     --built DIR    every atlas folder written by 02_build_atlases.py;
                    control/hslr is labelled BA-PPMI-HC, patient/hslr BA-PPMI-PD
     best_pop       the most representative single subject: the subject whose
@@ -20,6 +21,9 @@ Each subject's bundle is compared with each atlas in the common MNI space
 2000 streamlines of 20 points, as in the paper. For the directed measures,
 overlap is the fraction of the subject's voxels the atlas covers and
 overreach is the atlas volume outside the subject, relative to the subject.
+
+Streamline subsets are drawn with the same seed for every tract and atlas,
+so adding or removing an atlas does not change the other columns.
 
 Writes into ``<out>/<cohort>/``:
     summary_<measure>.csv  one row per tract, ``mean+-std`` per atlas
@@ -60,14 +64,10 @@ def built_atlases(root):
 
 
 def published_atlases(root):
-    """{label: folder} for the published atlases: PPMI/mni_space holds one
-    folder per group (as written by 02_build_atlases.py), HCP/mni_space/hcp_hslr
-    the HCP atlas."""
-    found = built_atlases(os.path.join(root, "PPMI", "mni_space"))
-    hcp = os.path.join(root, "HCP", "mni_space", "hcp_hslr")
-    if os.path.isdir(hcp):
-        found["BA-HCP"] = hcp
-    return found
+    """{label: folder} for the published atlas used in the paper's tables:
+    BA-PPMI-HC, built from the healthy controls in MNI space."""
+    folder = os.path.join(root, "PPMI", "mni_space", "control_rec_bundles_hslr")
+    return {"BA-PPMI-HC": folder} if os.path.isdir(folder) else {}
 
 
 def fmt(values, decimals):
@@ -104,8 +104,7 @@ def main():
     p.add_argument("--built", help="Output folder of 02_build_atlases.py.")
     p.add_argument("--ba-atlases", metavar="DIR",
                    help="The published BundleAtlasing atlases (unpacked "
-                        "figshare folder): adds BA-PPMI-HC, BA-PPMI-PD and "
-                        "BA-HCP.")
+                        "figshare folder): adds BA-PPMI-HC.")
     p.add_argument("--atlas", action="append", default=[],
                    metavar="LABEL=DIR", help="Extra reference atlas.")
     p.add_argument("--no-hcp842", action="store_true")
@@ -135,16 +134,18 @@ def main():
 
     out = os.path.join(a.out, a.cohort)
     os.makedirs(out, exist_ok=True)
-    rng = np.random.RandomState(VALIDATION["seed"])
     load = {"n_stream": VALIDATION["n_stream"],
-            "n_point": VALIDATION["n_point"], "rng": rng}
+            "n_point": VALIDATION["n_point"]}
+
+    def rng():
+        return np.random.RandomState(VALIDATION["seed"])
     summary = defaultdict(list)
     per_subject = []
 
     for tract in tracts:
         subjects, bundles, skipped = load_cohort(
             a.data_root, a.cohort, VALIDATION["space"], tract,
-            min_streamlines=VALIDATION["min_streamlines"], **load)
+            min_streamlines=VALIDATION["min_streamlines"], rng=rng(), **load)
         subjects, bundles = subjects[:a.max_subjects], bundles[:a.max_subjects]
         print(f"{tract}: {len(bundles)} subjects ({len(skipped)} skipped)",
               flush=True)
@@ -157,7 +158,7 @@ def main():
 
         for label, folder in atlases.items():
             path = reference_bundle(folder, tract)
-            atlas = load_bundle(path, **load) if path else None
+            atlas = load_bundle(path, rng=rng(), **load) if path else None
             for m in a.measures:
                 if atlas is None:
                     rows[m][label] = np.nan

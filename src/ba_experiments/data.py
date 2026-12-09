@@ -16,8 +16,11 @@ Reference atlases
 """
 
 import glob
+import http.client
+import io
 import os
 import tarfile
+import time
 import urllib.request
 
 from ba_experiments.io import ALL_TRACTS, SPACE_STEMS, file_stem
@@ -25,6 +28,62 @@ from ba_experiments.io import ALL_TRACTS, SPACE_STEMS, file_stem
 PPMI_URL = "https://ndownloader.figshare.com/files/22121502"
 PPMI_DOI = "https://doi.org/10.35092/yhjc.12033390"
 PPMI_GROUPS = ("control", "patient")
+
+
+class _ResumingDownload(io.RawIOBase):
+    """Read-only stream over a URL that reconnects where it stopped.
+
+    A 31.7 GB download over a home connection often drops at some point. On
+    a dropped or stalled connection this reopens the URL with an HTTP Range
+    request from the current byte, so the consumer (here a streaming tar
+    reader) never notices.
+    """
+
+    def __init__(self, url, *, retries=30, timeout=60, verbose=True):
+        self.url, self.retries, self.timeout = url, retries, timeout
+        self.verbose = verbose
+        self.pos = 0
+        self.size = None
+        self._open()
+
+    def _open(self):
+        headers = {"Range": f"bytes={self.pos}-"} if self.pos else {}
+        request = urllib.request.Request(self.url, headers=headers)
+        self._resp = urllib.request.urlopen(request, timeout=self.timeout)
+        if self.pos and self._resp.status != 206:
+            raise OSError("The server does not support resuming downloads.")
+        if self.size is None:
+            length = self._resp.headers.get("Content-Length")
+            self.size = int(length) if length else None
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        for attempt in range(self.retries + 1):
+            try:
+                n = self._resp.readinto(buffer)
+                if n or self.size is None or self.pos >= self.size:
+                    self.pos += n
+                    return n
+                raise http.client.IncompleteRead(b"")  # closed too early
+            except (OSError, http.client.HTTPException) as exc:
+                if attempt == self.retries:
+                    raise
+                if self.verbose:
+                    print(f"  connection lost at {self.pos / 1e9:.1f} GB "
+                          f"({type(exc).__name__}); resuming", flush=True)
+                time.sleep(min(60, 2 ** attempt))
+                try:
+                    self._resp.close()
+                    self._open()
+                except (OSError, http.client.HTTPException):
+                    continue  # counts as a failed attempt; try again
+        return 0
+
+    def close(self):
+        self._resp.close()
+        super().close()
 
 
 def _wanted(name, groups, spaces, stems):
@@ -67,7 +126,8 @@ def extract_ppmi(out_dir, *, groups=PPMI_GROUPS, spaces=("rec_bundles",),
         if verbose:
             print(f"Streaming {source} (31.7 GB); only the selected tracts "
                   "are written to disk.", flush=True)
-        stream = urllib.request.urlopen(source)
+        stream = io.BufferedReader(_ResumingDownload(source, verbose=verbose),
+                                   buffer_size=1 << 20)
 
     n_written = 0
     with stream, tarfile.open(fileobj=stream, mode="r|gz") as archive:
